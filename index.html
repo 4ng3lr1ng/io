@@ -217,7 +217,7 @@ label,.lab{display:block;font-weight:500;margin-bottom:6px}
 <div id="skEd" hidden><label for="skS" class="hint">크기</label><input type="range" id="skS" min="0" max="100" step="0.5"><label for="skR" class="hint">돌리기</label><input type="range" id="skR" min="-180" max="180" step="1"><div class="row"><button class="btn" id="skUp">앞으로</button><button class="btn" id="skDn">뒤로</button><button class="btn" id="skDel">빼기</button></div></div>
 <p class="hint" id="skHint" hidden>미리보기에서 스티커를 눌러 끌어 옮기고, 네모 손잡이로 크기를, 위쪽 동그라미로 방향을 바꿔요.</p></div>
 <div><div class="lab">제목 꾸미기</div><div class="seg" id="tfx" role="group" aria-label="제목 효과"><button data-v="engrave">새김</button><button data-v="shadow">그림자</button><button data-v="outline">외곽선</button><button data-v="flat">효과 없음</button></div>
-<label for="ts" class="hint">크기</label><input type="range" id="ts" min="0.5" max="1.6" step="0.05">
+<label for="ts" class="hint opa">제목 크기<span id="tsV"></span></label><input type="range" id="ts" min="0.5" max="1.6" step="0.05">
 <label for="tc" class="hint">색</label><div class="row"><input type="color" id="tc" style="flex:1"><button class="btn" id="tc0">기본색</button></div>
 <label for="top" class="hint opa">제목 불투명도<span id="topV"></span></label><input type="range" id="top" min="0" max="1" step="0.05"><label for="aop" class="hint opa">가수 불투명도<span id="aopV"></span></label><input type="range" id="aop" min="0" max="1" step="0.05"></div>
 <div><div class="lab">글꼴</div><label for="tf" class="hint">제목</label><select id="tf"></select><label for="af" class="hint">가수</label><select id="af"></select><label for="font" class="hint">가사</label><select id="font"></select></div>
@@ -656,7 +656,7 @@ function fill(){
   stkUI(true);everyUI();rows();
 }
 const tall=()=>{$('title').rows=Math.max(2,Math.min(5,S.title.split('\n').length))};
-const pct=()=>{for(const k of ['top','aop'])$(k+'V').textContent=Math.round(S[k]*100)+'%'};
+const pct=()=>{for(const k of ['ts','top','aop'])$(k+'V').textContent=Math.round(S[k]*100)+'%'};
 function titleUI(){if(!$('tfx').querySelector('[data-v="'+S.tfx+'"]'))S.tfx='engrave';for(const b of $('tfx').children)b.setAttribute('aria-pressed',b.dataset.v===S.tfx);$('tc').value=S.tc||(S.tfx==='engrave'?S.cp:S.cc);$('tc0').disabled=!S.tc}
 /* 가사 색 목록. 지우면 그 색을 쓰던 줄은 첫 색으로 돌아간다 */
 const LCS=['#2456c8','#1f8a5b','#d98a00','#8a3fb0','#d4477f','#0f8b9d','#7a5230','#5f6670','#e0563a'];
