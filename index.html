@@ -307,6 +307,8 @@ const PP={G:{"wh": [1900, 1900], "disc": [197.1, 185.9, 1348.4, 1348.4], "c0": [
   /* 굵기가 하나뿐인 글꼴은 억지로 굵게 만들지 않는다 */
   weight:f=>['Black Han Sans','Gowun Dodum','Do Hyeon','Jua','Song Myung'].includes(f)?400:700,
   family:f=>'"'+f+'","IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',
+  /* 노래가 넘어갈 때 소리가 줄고 커지는 시간(초) */
+  fade:.8,
   /* 제목은 엔터를 친 곳에서만 줄이 바뀐다. one은 목록이나 파일 이름에 쓰는 한 줄짜리 제목 */
   rows:t=>(t||'').trim().split('\n').map(x=>x.trim()),
   one:t=>PP.rows(t).filter(Boolean).join(' '),
@@ -348,17 +350,24 @@ function mountPlayer(root,d,opt){
   tb('rb pp-prev','이전',I.prev)+tb('rb pp-key','재생',I.play)+tb('rb pp-nextb','다음',I.next)+
   '<div class="pp-tools">'+tb('pp-loop','반복 재생',I.loop,1)+tb('pp-spin','디스크 돌리기',I.spin,1)+tb('pp-zoom','원본 그림 보기',I.pic)+tb('pp-vol','음량',I.vol)+tb('pp-build','와이어프레임에서 다시 보기',I.cube)+'</div><div class="pp-vp" hidden><input type="range" min="0" max="100" aria-label="음량"></div>'+
   '<button class="pp-orig" aria-label="원본 그림 닫기" hidden><img alt="원본 그림"></button><div class="pp-err" role="alert" hidden></div><audio preload="auto"></audio>';
-  const q=s=>root.querySelector(s),el=q('audio'),cam=q('.pp-cam'),pic=q('.pp-disc img'),sk=q('.pp-sk'),err=q('.pp-err'),bg=q('.pp-bg'),big=q('.pp-big'),art=q('.pp-art'),list=q('.pp-list'),flowE=q('.pp-flow'),arcC=q('.pp-arc');
+  let el=root.querySelector('audio');
+  const q=s=>root.querySelector(s),cam=q('.pp-cam'),pic=q('.pp-disc img'),sk=q('.pp-sk'),err=q('.pp-err'),bg=q('.pp-bg'),big=q('.pp-big'),art=q('.pp-art'),list=q('.pp-list'),flowE=q('.pp-flow'),arcC=q('.pp-arc');
   const play=q('.pp-key'),disc=q('.pp-disc'),turn=disc.firstChild;
   const px=(e,r)=>{e.style.cssText+=';left:'+r[0]+'px;top:'+r[1]+'px;width:'+r[2]+'px;height:'+r[3]+'px'};px(disc,G.disc);art.src=ART.disc;
   const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   let idx=-2,raf=0,seeking=false,ang=0,spd=0,last=0,vol=.8,vt=0,rep=true,PL=null,CT=[],LT=[],lastD=0,arcK='';
   function ended(){if(opt.hold&&opt.hold())return;const n=d.tracks.length;if(n>1&&(rep||d.cur<n-1))go((d.cur+1)%n,true,1);else if(rep){el.currentTime=0;el.play().catch(()=>{})}}
 
+  /* 소리 잇기: 노래가 끝나갈 때 PP.fade초 동안 잦아들고, 다음 노래는 그만큼 서서히 커진다. 지금 위치로 계산하므로 탭이 뒤에 있어도 맞게 돈다 */
+  let fi=false;const soft=x=>Math.sin(Math.max(0,Math.min(1,x))*Math.PI/2)**2;
+  function level(){const D=el.duration,c=el.currentTime,n=d.tracks.length,F=Math.min(PP.fade,(D||9)/3);let g=1;if(fi){g=soft(c/F);if(c>=F)fi=false}if(D&&n>1&&(rep||d.cur<n-1)&&!(opt.hold&&opt.hold()))g*=soft((D-c)/F);el.volume=vol*g}
+  /* 듣는 도중에 바꾸면 듣던 소리는 따로 떼어 짧게 줄이고, 새 노래는 새 재생기에서 시작한다 */
+  function leave(){const a=el,v=a.volume;for(const k of ['onplay','onpause','onended','onseeked','onloadedmetadata','ontimeupdate','onerror'])a[k]=null;el=document.createElement('audio');el.preload='auto';a.after(el);wire();const t0=performance.now(),h=setInterval(()=>{const x=(performance.now()-t0)/450;a.volume=v*soft(1-x);if(x>=1){clearInterval(h);a.pause();a.remove()}},25)}
+
   /* CD 바꾸기 */
   function go(i,playing,way){
-    if(i===d.cur||!d.tracks[i])return;const p=playing===undefined?!el.paused:playing;el.pause();
-    const old=turn.cloneNode(true),rot=ang,dir=i>d.cur?1:-1;built();d.cur=i;idx=-2;apply();if(opt.ontrack)opt.ontrack(i);if(fx()){ang=0;flip(old,turn.cloneNode(true),rot>180?rot-360:rot,dir,way||dir);swing()}
+    if(i===d.cur||!d.tracks[i])return;const p=playing===undefined?!el.paused:playing;if(p&&!el.paused&&!el.ended)leave();else el.pause();fi=p;
+    const old=turn.cloneNode(true),rot=ang,dir=i>d.cur?1:-1;built();d.cur=i;idx=-2;apply();level();if(opt.ontrack)opt.ontrack(i);if(fx()){ang=0;flip(old,turn.cloneNode(true),rot>180?rot-360:rot,dir,way||dir);swing()}
     if(p)el.play().catch(()=>{});if(!raf){last=performance.now();raf=requestAnimationFrame(loop)}
   }
   /* 3D 전환: 디스크가 데크에서 빠져나와 뒤집히고 새 그림으로 꽂힌다. 각도별로 렌더한 36컷과 그림판을 같은 원근으로 겹친다 */
@@ -436,7 +445,7 @@ function mountPlayer(root,d,opt){
   let ci=-9;
   function paint(force){
     const k=line();if(k!==idx||force){idx=k;if(opt.online)opt.online(k)}
-    stream();const j=cur();if(j!==ci||force){ci=j;lay(j,!force)}
+    level();stream();const j=cur();if(j!==ci||force){ci=j;lay(j,!force)}
     const D=el.duration;if(!seeking&&D)sk.value=el.currentTime/D*1000;arc();sk.setAttribute('aria-valuetext',fmt(el.currentTime));
   }
   function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;spd+=((el.paused?0:1)-spd)*Math.min(1,dt*2.2);if(root.classList.contains('fly'))ang=0;else if(!still&&d.spin!==false&&!el.paused){ang=(ang+spd*26*dt)%360}else{const to=ang>180?360:0;ang+=(to-ang)*Math.min(1,dt*4);if(Math.abs(to-ang)<.05)ang=0}
@@ -445,7 +454,7 @@ function mountPlayer(root,d,opt){
   function toggle(){if(!d.audio)return say('노래를 넣어 주세요');el.paused?el.play().catch(()=>say('이 노래 파일은 재생할 수 없어요. MP3로 바꿔 넣어 보세요')):el.pause()}
   function say(t,ms){err.textContent=t;err.hidden=!t;clearTimeout(vt);if(ms)vt=setTimeout(()=>{err.hidden=true},ms)}
   function hop(v){const T=d.lines.map(l=>l.t).filter(t=>t!=null).sort((a,b)=>a-b),c=el.currentTime;let t;if(T.length)t=v>0?T.find(x=>x>c+.05):T.filter(x=>x<c-1.2).pop();else t=c+v*10;if(t==null)t=v>0?c:0;el.currentTime=Math.max(0,Math.min(el.duration||0,t));paint()}
-  function volume(v){vol=Math.max(0,Math.min(1,v));el.volume=vol;q('.pp-vp input').value=Math.round(vol*100)}
+  function volume(v){vol=Math.max(0,Math.min(1,v));level();q('.pp-vp input').value=Math.round(vol*100)}
   function lamp(){q('.pp-loop').setAttribute('aria-pressed',rep);q('.pp-spin').setAttribute('aria-pressed',d.spin!==false)}
   /* 뒤에 겹친 CD: 앞에서부터 크기와 보관 방식이 모두 다르다 */
   function label(){
@@ -481,8 +490,9 @@ function mountPlayer(root,d,opt){
   function started(){say('');play.innerHTML=I.pause;play.setAttribute('aria-label','일시정지');root.classList.add('on');if(!raf){last=performance.now();raf=requestAnimationFrame(loop)}
     if('mediaSession' in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:PP.one(d.title),artist:d.artist||'',artwork:d.img?[{src:d.img}]:[]});navigator.mediaSession.setActionHandler('nexttrack',d.tracks.length>1?()=>step(1):null);navigator.mediaSession.setActionHandler('previoustrack',d.tracks.length>1?()=>step(-1):null)}catch(e){}}
   function stopped(){play.innerHTML=I.play;play.setAttribute('aria-label','재생');root.classList.remove('on')}
-  el.onplay=started;el.onpause=stopped;el.onended=()=>{stopped();ended()};
-  el.onseeked=el.onloadedmetadata=el.ontimeupdate=()=>paint();el.onerror=()=>{if(d.audio)say('이 노래 파일은 재생할 수 없어요. MP3로 바꿔 넣어 보세요')};
+  function wire(){el.onplay=started;el.onpause=stopped;el.onended=()=>{stopped();if(opt.onend)opt.onend();ended()};
+  el.onseeked=el.onloadedmetadata=el.ontimeupdate=()=>paint();el.onerror=()=>{if(d.audio)say('이 노래 파일은 재생할 수 없어요. MP3로 바꿔 넣어 보세요')}}
+  wire();
   sk.oninput=()=>{seeking=true;if(el.duration)el.currentTime=sk.value/1000*el.duration;paint()};sk.onchange=()=>{seeking=false};
   /* 원호를 눌러 옮기기, 빈 디스크를 눌러 그림 고르기 */
   {const h=q('.pp-hit');let on=false;const pol=e=>{const r=root.getBoundingClientRect(),x=e.clientX-r.left-PL.cx,y=e.clientY-r.top-PL.cy;return [Math.atan2(y,x)*180/Math.PI,Math.hypot(x,y)]},set=a=>{const [a0,a1]=PL.arc,D=el.duration;if(D){el.currentTime=Math.max(0,Math.min(1,(a-a0)/(a1-a0)))*(D-.05);paint()}},near=([a,r])=>Math.abs(r-PL.arc[2])<20&&a>PL.arc[0]-5&&a<PL.arc[1]+5;
@@ -493,7 +503,7 @@ function mountPlayer(root,d,opt){
   if(document.fonts){document.fonts.ready.then(()=>fit());document.fonts.addEventListener('loadingdone',()=>fit())}
   q('.pp-build').onclick=build;
   apply();volume(vol);if(fx()){cam.style.clipPath='inset(0 0 100% 0)';root.classList.add('build');Promise.race([Promise.all([art.decode(),d.img?pic.decode():0]).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]).then(build)}
-  return {apply,pickStk,audio:el,toggle,go,say,art:ART};
+  return {apply,pickStk,get audio(){return el},toggle,go,say,art:ART};
 }
 /* 뒤에 보이는 CD는 늘 두 장 이상: 모자라면 빈 CD로 채운다 */
 PP.backs=(T,cur)=>{const n=T.length,A=n>1?T.map((t,i)=>[t,i]).filter(a=>a[1]!==cur):[[T[0],0]];for(let i=n;A.length<2;i++)A.push([{title:'',artist:'',lines:[],img:''},i,true]);return A};
@@ -598,11 +608,11 @@ const Movie=(()=>{
     return {canvas:out,async draw(t){while(j<segs.length-1&&t>=segs[j+1].at-1e-6)j++;const g=segs[j],p=segs[j-1],l=t-g.at,D=o.durs[g.i],x=Math.min(g.t0+l,D),flip=fx&&p;
       if(flip&&l<TR){const a=await get(p),b=await get(g);let r=ang0(S,Math.max(0,p.len-(j>1?TR:0)))%(2*Math.PI);if(r>Math.PI)r-=2*Math.PI;b.draw(x,0,{p:l/TR,base:a.base,main:a.main,ang:r})}else (await get(g)).draw(x,ang0(S,flip?l-TR:l))}};
   }
-  /* 소리: 필요한 노래만 하나씩 풀어 잘라 낸다. 노래 중간에 끊기는 곳만 부드럽게 잦아든다 */
+  /* 소리: 필요한 노래만 하나씩 풀어 잘라 낸다. 넘어갈 때마다 앞 노래는 잦아들고 다음 노래는 서서히 커진다 */
   async function* sound(S,o){
     const {segs,len}=o.plan,Z=4800,sr=48000,end=Math.round(len*sr);
-    for(const [j,g] of segs.entries()){const p0=Math.round(g.at*sr),n=(j<segs.length-1?Math.round(segs[j+1].at*sr):end)-p0,b=await deco(S.tracks[g.i].auB),l=b.getChannelData(0),r=b.getChannelData(b.numberOfChannels>1?1:0),s=Math.round(g.t0*sr),last=j===segs.length-1,fi=j&&segs[j-1].c?sr/4:0,fo=g.c?last?sr*1.2:sr/4:0;
-      for(let p=0;p<n;p+=Z){const m=Math.min(Z,n-p),x=new Float32Array(m*2);for(let i=0;i<m;i++){const q=p+i;let v=1;if(fi)v=Math.min(1,q/fi);if(fo)v=Math.min(v,(n-q)/fo);const e=s+q;x[i]=(l[e]||0)*v;x[m+i]=(r[e]||0)*v}yield {x,m,at:p0+p}}}
+    for(const [j,g] of segs.entries()){const p0=Math.round(g.at*sr),n=(j<segs.length-1?Math.round(segs[j+1].at*sr):end)-p0,b=await deco(S.tracks[g.i].auB),l=b.getChannelData(0),r=b.getChannelData(b.numberOfChannels>1?1:0),s=Math.round(g.t0*sr),fd=Math.min(PP.fade*sr,n/3),fi=j?fd:0,fo=j<segs.length-1||g.c?fd:0,soft=x=>Math.sin(Math.min(1,x)*Math.PI/2)**2;
+      for(let p=0;p<n;p+=Z){const m=Math.min(Z,n-p),x=new Float32Array(m*2);for(let i=0;i<m;i++){const q=p+i;let v=1;if(fi&&q<fi)v=soft(q/fi);if(fo&&n-q<fo)v*=soft((n-q)/fo);const e=s+q;x[i]=(l[e]||0)*v;x[m+i]=(r[e]||0)*v}yield {x,m,at:p0+p}}}
   }
   async function saveMp4(S,art,o,pg,stop){
     if(!window.VideoEncoder)throw Error('이 브라우저는 영상 저장을 지원하지 않아요. PC의 크롬이나 엣지에서 해 주세요.');
@@ -862,7 +872,7 @@ let fr=0;$('fresh').onclick=()=>{const b=$('fresh');if(!fr){b.textContent='정�
 addEventListener('keydown',e=>{if(e.key!==' ')return;const t=e.target;if(sync>=0&&!/TEXTAREA/.test(t.tagName)&&t!==$('sBack')&&t!==$('sStop')){e.preventDefault();if(!e.repeat)tap();return}if(t.closest&&t.closest('button,input,textarea,select'))return;e.preventDefault();P.toggle()});
 addEventListener('keyup',e=>{if(e.key===' '&&sync>=0&&e.target===$('sTap'))e.preventDefault()});
 
-const ready=(async()=>{S=blank();urls();P=mountPlayer($('stage'),S,{onpick:()=>$('fImg').click(),onadd:()=>$('addCd').click(),onstk:(i,done)=>{sk=i;stkUI(done);if(done)save()},mode:()=>PP.mode(innerWidth,innerHeight),onspin:v=>{$('spin').checked=v;save()},online:k=>hl(k),hold:()=>sync>=0,ontrack:()=>{fill();save()}});fill();P.audio.addEventListener('ended',()=>{if(sync>=0)endSync()});
+const ready=(async()=>{S=blank();urls();P=mountPlayer($('stage'),S,{onpick:()=>$('fImg').click(),onadd:()=>$('addCd').click(),onstk:(i,done)=>{sk=i;stkUI(done);if(done)save()},mode:()=>PP.mode(innerWidth,innerHeight),onspin:v=>{$('spin').checked=v;save()},online:k=>hl(k),hold:()=>sync>=0,onend:()=>{if(sync>=0)endSync()},ontrack:()=>{fill();save()}});fill();
   const o=await load();if(o){const z=base();if(o.sample)o.tracks=[T0()];o.lc=lcOf(o);o.tracks=o.tracks.map(t=>({...T0(),...t,lines:linesOf(t,o)}));S=bindTracks({...z,...Object.fromEntries(['cur','tracks',...Object.keys(z)].filter(k=>k in o).map(k=>[k,o[k]]))});urls();fill();P.apply(S)}})();
 }
 </script>
