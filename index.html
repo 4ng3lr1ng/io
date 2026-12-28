@@ -281,11 +281,11 @@ const PP={G:{"wh": [1900, 1900], "disc": [197.1, 185.9, 1348.4, 1348.4], "c0": [
   /* 화면 배치는 두 가지: 가로 화면은 같은 구도를 비율 그대로 키우고 줄이고, 세로 휴대폰은 위아래로 쌓는다. 정사각 영상은 CD만 가운데에 크게 놓는다(cd). k는 글자와 여백 배율 */
   mode:(W,H)=>W/H<.85||(W<760&&W/H<1.2)?'tall':'wide',
   plan(W,H,k,o){
-    k=k||1;o=o||{};const m=o.mode||PP.mode(W,H),M=Math.max(16*k,W*.035),P={m,W,H,k,M},tc=o.tools?58:0,ts=o.ts||1;let R,cx,cy;
+    k=k||1;o=o||{};const m=o.mode||PP.mode(W,H),M=Math.max(16*k,W*.035),P={m,W,H,k,M},tc=o.tools?58:0,ts=o.ts||1;let R,cx,cy;/* 제목 글자 크기는 길이와 상관없이 같다. 길면 화면 밖으로 나가고, 줄이 늘면 아래로 길어진다 */const size=s=>{P.ts=s*ts;P.th=P.ts*(.94+((o.rows||1)-1)*.98)};
     const u=P.u=o.tools&&m==='wide'?k*Math.max(.74,Math.min(1.15,Math.min(W,H*1.75)/1300)):k;P.byH=30*u;P.selH=Math.max(34*k,38*u);
-    if(m==='wide'){const w0=Math.min(W,H*1.75),h0=Math.min(H,w0/1.5),ox=(W-w0)/2,oy=(H-h0)/2,m0=Math.max(14*k,w0*.03);R=Math.min(h0*.335,w0*.235);cx=ox+Math.max(w0*.285,R*1.24);cy=oy+h0*.565;const x=cx+R*1.5,w=ox+w0-x-m0-Math.max(0,tc-ox);P.title=[x,oy+h0*.1,w,h0*.165*ts];P.col=[x,0,w,oy+h0*.94+(H-oy-h0)*.6]}
-    else if(m==='cd'){R=Math.min(W,H)*.285;cx=W*.5+R*.26;cy=H*.5+R*.3;P.title=[0,0,W,H];P.col=[0,0,W,H]}
-    else{const TH=.075*ts;R=Math.min(W*.365,H*.195,Math.max(62,(H*(.98-TH)-P.byH-P.selH-192)/2.96));cx=W*.5;P.title=[M,H*.02+12*k,W-2*M,H*TH];cy=H*.02+12*k+H*TH+P.byH+16*k+R*1.66;P.col=[M,cy+R*1.3+52,W-2*M,H-12*k]}
+    if(m==='wide'){const w0=Math.min(W,H*1.75),h0=Math.min(H,w0/1.5),ox=(W-w0)/2,oy=(H-h0)/2,m0=Math.max(14*k,w0*.03);R=Math.min(h0*.335,w0*.235);cx=ox+Math.max(w0*.285,R*1.24);cy=oy+h0*.565;const x=cx+R*1.5,w=ox+w0-x-m0-Math.max(0,tc-ox);P.title=[x,oy+h0*.1,w];size(R*.36);P.col=[x,0,w,oy+h0*.94+(H-oy-h0)*.6]}
+    else if(m==='cd'){R=Math.min(W,H)*.285;cx=W*.5+R*.26;cy=H*.5+R*.3;P.title=[0,0,W];P.col=[0,0,W,H]}
+    else{size(W*.13);const TH=P.ts*(.94+((o.most||1)-1)*.98);/* 곡마다 줄 수가 달라도 CD 크기는 그대로 */R=Math.min(W*.365,H*.195,Math.max(62,(H*.98-TH-P.byH-P.selH-192)/2.96));cx=W*.5;P.title=[M,H*.02+12*k,W-2*M];cy=H*.02+12*k+TH+P.byH+16*k+R*1.66;P.col=[M,cy+R*1.3+52,W-2*M,H-12*k]}
     P.R=R;P.cx=cx;P.cy=cy;P.s=R/(6*PP.G.cm);P.arc=[-72,0,R*1.07];const b=(a,r)=>[cx+P.arc[2]*Math.cos(a*Math.PI/180),cy+P.arc[2]*Math.sin(a*Math.PI/180),Math.max(r*R,m==='tall'?(r>.12?20*k:15*k):22*k)];P.next=b(41,.105);P.play=b(62,.15);P.prev=b(83,.105);/* 진행 막대는 버튼 세 개의 중심을 지나 이전 버튼 바로 너머에서 끝난다 */P.arc[1]=97+2*Math.asin(P.prev[2]/(2*P.arc[2]))*180/Math.PI;P.ring=R*1.27;
     P.fs=Math.max(15*k,Math.min(m==='wide'?28*k:22*k,P.col[2]*.063));return P},
   /* 시간이 비어 있는 줄은 앞뒤 사이를 고르게 채워 빠짐없이 넘어가게 한다 */
@@ -312,8 +312,6 @@ const PP={G:{"wh": [1900, 1900], "disc": [197.1, 185.9, 1348.4, 1348.4], "c0": [
   /* 제목은 엔터를 친 곳에서만 줄이 바뀐다. one은 목록이나 파일 이름에 쓰는 한 줄짜리 제목 */
   rows:t=>(t||'').trim().split('\n').map(x=>x.trim()),
   one:t=>PP.rows(t).filter(Boolean).join(' '),
-  /* 글자 크기 s와 전체 높이 h. 칸 높이에 맞추되 가장 긴 줄이 폭을 넘으면 줄인다. 자리가 넉넉한 가로 화면(grow)은 줄이 늘면 칸도 두 배까지 늘린다 */
-  titleSize(g,d,w,h,grow){g.font=PP.weight(d.tf)+' 100px '+PP.family(d.tf);const L=PP.rows(d.title),n=L.length,m=w/Math.max(...L.map(t=>g.measureText(t).width))*100,z=d.ts||1,H=k=>k*(.94+(n-1)*.98),s=Math.min(m,Math.min(m,h/z*(grow?Math.min(2,(n+1)/2):1)/H(1))*z);return {s,h:H(s)}},
   /* 제목 효과: engrave 새김, shadow 그림자, outline 외곽선, flat 없음 */
   title(g,t,x,y,s,d,W,H,r){
     /* 불투명도는 다 그린 제목 한 장에 한꺼번에 준다 */
@@ -399,10 +397,10 @@ function mountPlayer(root,d,opt){
   }
   root.addEventListener('pointerdown',e=>{if(root.classList.contains('build')&&!e.target.closest('.pp-build'))built()},true);
   const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
-  const mc=document.createElement('canvas').getContext('2d');
+
 
   function fit(){
-    const W=root.clientWidth,H=root.clientHeight;if(!W||!H)return;const multi=d.tracks.length>1,P=PL=PP.plan(W,H,1,{tools:true,ts:d.ts,mode:opt.mode&&opt.mode()}),{s:ts,h}=PP.titleSize(mc,d,P.title[2],P.title[3],P.m==='wide');big.textContent=PP.one(d.title);big.style.fontSize=ts+'px';
+    const W=root.clientWidth,H=root.clientHeight;if(!W||!H)return;const multi=d.tracks.length>1,P=PL=PP.plan(W,H,1,{tools:true,ts:d.ts,rows:PP.rows(d.title).length,most:Math.max(...d.tracks.map(t=>PP.rows(t.title).length)),mode:opt.mode&&opt.mode()}),ts=P.ts,h=P.th;big.textContent=PP.one(d.title);big.style.fontSize=ts+'px';
     root.style.setProperty('--u',P.u);for(const m of ['wide','tall'])root.classList.toggle(m,P.m===m);
     const x=P.cx-G.c0[0]*P.s,y=P.cy-G.c0[1]*P.s;tf=[x,y,P.s];cam.style.transform=q('.pp-up').style.transform='translate('+x+'px,'+y+'px) scale('+P.s+')';arcC.style.transformOrigin=P.cx+'px '+P.cy+'px';
     const r=Math.min(2,devicePixelRatio||1),g=bg.getContext('2d');bg.width=Math.round(W*r);bg.height=Math.round(H*r);g.setTransform(r,0,0,r,0,0);PP.poster(g,P,d);arcC.width=bg.width;arcC.height=bg.height;arcK='';
@@ -526,7 +524,7 @@ const Movie=(()=>{
       b[u++]=(33685504-6596*r-22188*g+28784*l)/262144|0;b[v++]=(33685504+28784*r-26145*g-2639*l)/262144|0}}
     return b}
   async function scene(S,W,H,art,out){
-    const k=Math.min(W,H)/760,G=PP.G,cd=W===H,P=PP.plan(W,H,k,{ts:S.ts,mode:cd?'cd':'wide'}),ld={},UI=PP.family('IBM Plex Sans KR'),BF=PP.family(S.font),AF=PP.family(S.af),TF=PP.weight(S.tf)+' 100px '+PP.family(S.tf);
+    const k=Math.min(W,H)/760,G=PP.G,cd=W===H,P=PP.plan(W,H,k,{ts:S.ts,rows:PP.rows(S.title).length,mode:cd?'cd':'wide'}),ld={},UI=PP.family('IBM Plex Sans KR'),BF=PP.family(S.font),AF=PP.family(S.af),TF=PP.weight(S.tf)+' 100px '+PP.family(S.tf);
     const all=S.tracks.map(t=>t.title+t.artist+t.lines.map(l=>l.x+l.s).join('')).join('')+'0123456789 /:×';
     if(document.fonts)await Promise.all([TF,...['500','600','700'].map(w=>w+' 40px "IBM Plex Sans KR"'),'500 40px '+AF,'400 40px '+BF,'700 40px '+BF].map(f=>document.fonts.load(f,all).catch(()=>{})));
     for(const n of ['disc','case','sleeve','flip'])ld[n]=await im(art[n]);const stk=await Promise.all((S.stk||[]).map(async s=>[s,await im(s.u)]));const pics=await Promise.all(S.tracks.map(t=>im(t.img)));
@@ -538,9 +536,9 @@ const Movie=(()=>{
     const C=S.tracks[S.cur];
     /* 움직이지 않는 부분은 한 장으로 */
     const base=cv(W,H),g=base.getContext('2d');g.imageSmoothingQuality='high';
-    const [tx,ty,tw,th]=P.title,tz=PP.titleSize(g,{tf:S.tf,ts:S.ts,title:C.title},tw,th,true);
+    const [tx,ty,tw]=P.title;
     const main=label(C,pics[S.cur],Math.min(1600,Math.round(P.R*2)));PP.poster(g,P,S);
-    if(!cd)PP.title(g,C.title,tx,ty,tz.s,S,W,H,1);
+    if(!cd)PP.title(g,C.title,tx,ty,P.ts,S,W,H,1);
     const n=S.tracks.length,A=PP.backs(S.tracks,S.cur),n2=x=>String(x).padStart(2,'0');
     A.slice(0,G.slots.length).map((a,i)=>[a,i]).reverse().forEach(([[t,i],j])=>{const [sx,sy,an,sc,ty]=G.slots[j],K=ty==='case'?G.cs:G.sv,u=P.s*G.cm,z=sc*u/K.cm;g.save();g.translate(P.cx+sx*u,P.cy-sy*u);g.rotate(an*Math.PI/180);g.scale(z,z);g.translate(-K.o[0],-K.o[1]);
       const box=(r,f)=>{if(!r)return;g.save();g.translate(r[0]+r[2]/2,r[1]+r[3]/2);if(r[4])g.rotate(r[4]*Math.PI/180);g.translate(-r[2]/2,-r[3]/2);f(r[2],r[3]);g.restore()},clip=(w,h,r)=>{g.beginPath();g.roundRect(0,0,w,h,r||0);g.clip()},p=pics[i],dk=PP.ink(S.ca);g.textBaseline='top';
@@ -552,7 +550,7 @@ const Movie=(()=>{
       box(K.dot,(w,h)=>{g.beginPath();g.arc(w/2,h/2,w/2,0,7);g.fillStyle=S.cc;g.fill();g.fillStyle=PP.ink(S.cc);g.font='700 62px '+UI;g.textAlign='center';g.textBaseline='middle';g.fillText(n2(i+1),w/2,h/2+3)});
       g.drawImage(ld[ty],0,0,K.wh[0],K.wh[1]);g.restore()});
     /* 제목 아래 가수 */
-    const th1=tz.h,ty1=ty+th1+P.byH+23*k;if(C.artist&&!cd){g.textAlign='left';g.textBaseline='middle';g.fillStyle=S.cc;const x=fitT(g,C.artist,z=>'500 '+z+'px '+AF,19*k,tw,13*k);g.globalAlpha=S.aop??1;g.fillText(x,tx,ty+th1+13*k+P.byH/2);g.globalAlpha=1}
+    const th1=P.th,ty1=ty+th1+P.byH+23*k;if(C.artist&&!cd){g.textAlign='left';g.textBaseline='middle';g.fillStyle=S.cc;const x=fitT(g,C.artist,z=>'500 '+z+'px '+AF,19*k,tw,13*k);g.globalAlpha=S.aop??1;g.fillText(x,tx,ty+th1+13*k+P.byH/2);g.globalAlpha=1}
     /* 가사 배치 */
     const fs=P.fs*(S.size||1),fx=P.col[0],fw=P.col[2],fy=ty1+6*k,fh=P.col[3]-fy,rows=[],CT=[];let y=0;
     const wl=fw/PP.big;for(const l of C.lines){const r={y,items:[],c:PP.col(S,l),x:l.x};y+=fs*.38;g.font='700 '+fs+'px '+BF;for(const x of PP.wrap(g,l.x||' ',wl)){r.items.push([x,0,y+fs*.71]);y+=fs*1.42}if(l.s){g.font='400 '+fs*.74+'px '+BF;for(const x of PP.wrap(g,l.s,wl)){r.items.push([x,.74,y+fs*.52]);y+=fs*1.05}}y+=fs*.38;r.h=y-r.y;CT.push([r.y,r.h]);rows.push(r)}
